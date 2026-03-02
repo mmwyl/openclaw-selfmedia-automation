@@ -1,0 +1,24 @@
+{
+  "_comment": "将此配置添加到 claude_desktop_config.json 的 mcpServers 字段",
+  "mcpServers": {
+    "openclaw-selfmedia": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-fetch"],
+      "env": {
+        "MCP_SERVER_URL": "http://localhost:8000/api/v1/mcp"
+      }
+    }
+  },
+  "_tools_preview": [
+    "create_content",
+    "preview_content",
+    "revise_content",
+    "publish_content",
+    "get_publish_status",
+    "get_analytics",
+    "get_trending",
+    "generate_report",
+    "search_comments",
+    "schedule_post"
+  ]
+}

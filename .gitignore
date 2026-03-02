@@ -1,0 +1,74 @@
+# ── 环境变量（永远不提交！）─────────────────────────────
+.env
+.env.local
+.env.*.local
+*.env
+
+# ── Python ────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+.coverage
+coverage.xml
+*.cover
+
+# ── Node.js ───────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.next/
+.nuxt/
+dist/
+
+# ── Docker ────────────────────────────────────────────
+docker-compose.override.yml
+
+# ── 数据 / 媒体文件 ────────────────────────────────────
+/data/
+*.mp4
+*.mp3
+*.wav
+*.jpg
+*.jpeg
+*.png
+*.gif
+# 除了文档中的示例图
+!docs/**/*.png
+!docs/**/*.jpg
+
+# ── IDE ───────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ── Cookie 文件（安全敏感）────────────────────────────
+*.json.cookies
+crawler/data/
+crawler/config/cookies/
+
+# ── 日志 ─────────────────────────────────────────────
+logs/
+*.log
+
+# ── 临时文件 ──────────────────────────────────────────
+tmp/
+temp/
+.tmp/
