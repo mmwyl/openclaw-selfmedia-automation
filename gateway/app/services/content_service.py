@@ -43,7 +43,7 @@ class ContentService:
             status="generating",
         )
         self.db.add(row)
-        await self.db.flush()
+        await self.db.commit()
 
         try:
             llm_resp = await llm_generate(

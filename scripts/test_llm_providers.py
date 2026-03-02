@@ -30,43 +30,43 @@ import httpx
 PROVIDERS = {
     "kimi": {
         "base_url": "https://api.moonshot.cn/v1",
-        "api_key_env": "MOONSHOT_API_KEY",
+        "api_key_env": "sk-nQCbhNg2e9S5Qga9acB7DIZmQUZCMsUoUdtENgAVR2l94hJs",
         "model": "moonshot-v1-8k",
         "display": "Kimi (月之暗面)",
     },
     "glm": {
-        "base_url": "https://api.z.ai/api/paas/v4/",
-        "api_key_env": "ZAI_API_KEY",
+        "base_url": "https://open.bigmodel.cn/api/paas/v4",
+        "api_key_env": "e425b0a38b054f0abc3af72211c41302.YZDiDaTb302QvpEl",
         "model": "glm-4.5-air",
         "display": "智谱 GLM (Z.AI)",
     },
     "minimax": {
-        "base_url": "https://api.minimax.io/v1",
-        "api_key_env": "MINIMAX_API_KEY",
-        "model": "MiniMax-M2.1-highspeed",
+        "base_url": "https://api.minimaxi.com/v1",
+        "api_key_env": "sk-cp-XXLjSelvmbSRMXOTxBoF_IFZfGPJIChjyaqtwpsMavEGbWAScdnAxmmGBzYxoW98TeCi4cHPdfiU7SFt_XR1EtEmBvg0IWbW4dE_T6eHHbzU1TE4ia18HHA",
+        "model": "MiniMax-M2.5",
         "display": "MiniMax",
     },
     "qwen": {
         "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-        "api_key_env": "DASHSCOPE_API_KEY",
+        "api_key_env": "sk-23c3932dfa9a4822a7cc8ee078149d30",
         "model": "qwen3.5-flash",
         "display": "通义千问 (阿里云)",
-    },
-    "openai": {
-        "base_url": "https://api.openai.com/v1",
-        "api_key_env": "OPENAI_API_KEY",
-        "model": "gpt-4o-mini",
-        "display": "OpenAI",
-    },
+    }
 }
 
 TEST_PROMPT = "你好，请用一句话介绍你自己（模型名称+主要特点）"
 
 
 async def test_provider(name: str, cfg: dict) -> dict:
-    api_key = os.getenv(cfg["api_key_env"], "")
+    # 优先从环境变量读取，如果失败且 api_key_env 本身看起来像 key，则直接使用
+    api_key = os.getenv(cfg["api_key_env"])
     if not api_key:
-        return {"status": "skipped", "reason": f"未配置 {cfg['api_key_env']}"}
+        # 简单判断是否为 API Key 格式（sk- 开头或包含点号/下划线的长字符串）
+        if cfg["api_key_env"].startswith("sk-") or len(cfg["api_key_env"]) > 20:
+            api_key = cfg["api_key_env"]
+
+    if not api_key:
+        return {"status": "skipped", "reason": f"未配置环境变量 {cfg['api_key_env']}"}
 
     client = AsyncOpenAI(
         api_key=api_key,
@@ -84,7 +84,8 @@ async def test_provider(name: str, cfg: dict) -> dict:
         tokens = resp.usage.total_tokens if resp.usage else "?"
         return {"status": "ok", "response": content[:100], "tokens": tokens}
     except Exception as e:
-        return {"status": "error", "error": str(e)}
+        import traceback
+        return {"status": "error", "error": f"{type(e).__name__}: {str(e)}"}
     finally:
         await client.close()
 

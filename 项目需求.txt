@@ -1,0 +1,235 @@
+ 
+自媒体自动化运营平台
+精细化技术方案 · OpenClaw 深度集成版
+适用团队：1-2名开发人员 | 版本 v1.0 | 2026年3月
+
+
+一、开源项目最终选型（去冗余版）
+经过系统性分析，最终保留 4 个核心项目，每个项目承担唯一功能域，无重叠。
+
+1.1 选型冲突分析与决策
+以下是各项目在关键功能上的重叠矩阵，红色表示冲突，最终以覆盖更全、维护更活跃的项目优先：
+
+功能域	AiToEarn	MediaCrawler	Wechatsync	social-auto-upload	PostBot
+图文多平台发布	✅ 主力	—	✅ 补充	❌ 重叠	❌ 重叠
+视频多平台发布	✅ 主力	—	—	❌ 重叠	❌ 重叠
+AI 文章/脚本生成	✅	—	—	—	—
+视频批量混剪+配音	⚠️ 弱	—	—	—	—
+竞品数据采集	⚠️ 弱	✅ 专精	—	—	—
+自有账号运营数据	✅	✅ 专精	—	—	—
+日历排期+定时发布	✅	—	—	—	—
+搜狐/网易/CSDN等长尾	—	—	✅ 专精	—	—
+
+🔴 删除项目： social-auto-upload、PostBot — 功能完全被 AiToEarn 覆盖，保留会增加维护负担无额外收益。
+
+1.2 最终保留4个项目 — 各自职责
+项目	职责定位	核心能力	与OpenClaw集成方式
+AiToEarn	主控平台	多平台发布、AI生成、热点雷达、数据看板、日历排期	REST API + MCP Server（官方支持）
+MoneyPrinterPlus	视频生产线	AI脚本→本地TTS配音→SD生图→视频混剪→批量输出	REST API 封装调用
+MediaCrawler	数据采集引擎	抓取各平台阅读/播放/评论/收藏，定时任务，词云分析	Python API / 数据库直查
+Wechatsync	图文长尾分发	搜狐号、网易号、企鹅号、CSDN、开源中国、什么值得买	浏览器插件 + 半自动化
+
+
+
+
+二、完整系统架构设计
+2.1 分层架构总览
+整个系统分为 5 层，OpenClaw 作为统一的智能交互入口，通过中间层 Gateway 调度所有底层能力：
+
+层级	组件	说明
+L1 交互层	钉钉 Bot / 飞书 Bot	用户自然语言输入端，OpenClaw 解析意图后转发指令
+L2 智能层	OpenClaw Agent	意图理解、多步推理、工具选择、结果格式化输出
+L3 网关层 ⭐核心	Gateway API（需开发）	OpenClaw 与各开源项目之间的桥梁，封装所有工具接口
+L4 能力层	AiToEarn + MPP + MediaCrawler	各开源项目提供的具体能力，通过 REST API 调用
+L5 存储与平台层	各自媒体平台 + 数据库	最终内容分发目的地和运营数据持久化存储
+
+2.2 Gateway API — 核心工具接口定义（OpenClaw MCP Tools）
+Gateway 是整个系统的关键开发任务，预计 1 名开发约 3 周完成。以下是需要暴露给 OpenClaw 的核心工具集：
+
+工具名称	功能描述	核心参数	调用的底层项目
+create_content	根据主题/素材生成内容	topic, content_type(article/script/image), attachments, brand_tone	AiToEarn AI
+preview_content	返回预览链接或摘要	content_id, platform	AiToEarn
+publish_content	发布到指定或全部平台	content_id, platforms[], schedule_time	AiToEarn + Wechatsync
+get_analytics	获取运营数据	platform, period(week/month), metrics[]	MediaCrawler + AiToEarn
+get_trending	获取当前热点选题	category, platform, count	AiToEarn Trend Radar
+schedule_post	设置定时发布任务	content_id, publish_time, platforms[]	AiToEarn Calendar
+generate_report	生成周/月运营报告	period, include_platforms[], format	MediaCrawler + 自定义模板
+search_comments	分析用户评论关键词	keyword, platforms[], date_range	MediaCrawler
+
+2.3 平台覆盖全图
+根据你的需求，系统需覆盖以下平台，按内容类型分组，并标注技术实现方式：
+
+平台类型	覆盖平台	技术实现方案
+图文核心	微信公众号、知乎、百家号、今日头条	AiToEarn 官方 API（公众号）+ Wechatsync（知乎/百家号/头条）
+图文长尾	搜狐号、网易号、企鹅号、CSDN、开源中国、电子发烧友、什么值得买	Wechatsync 插件（半自动）+ playwright-automation 定制脚本
+视频核心	抖音、视频号、小红书、B站	AiToEarn 视频发布
+视频长尾	今日头条（视频）、快手	AiToEarn（今日头条）+ social-auto-upload 兜底（快手）
+混合平台	小红书（图文+视频）	AiToEarn（图文）+ AiToEarn/MPP（视频）分别处理
+
+
+
+
+三、OpenClaw 对话场景精细化设计
+以下是 4 个核心对话场景的完整交互流程设计，可直接作为 OpenClaw System Prompt 和工具配置的参考。
+
+场景 A：飞书对话查数据 / 自动推送周报
+A1. 主动查询数据
+用户（飞书）：「上周各平台数据怎么样？小红书的评论里用户在聊什么？」
+ 
+OpenClaw 执行：
+  Step 1 → get_analytics(period='last_week', platforms=['all'])
+  Step 2 → search_comments(platforms=['xiaohongshu'], date_range='last_week')
+ 
+返回格式（飞书卡片）：
+  ╔══════════════════════════════════╗
+  ║  �� 上周运营数据汇总（3月1日）   ║
+  ╠══════════════════════════════════╣
+  ║  抖音    播放 12.3万 ↑23%        ║
+  ║  小红书  阅读 8.7万  收藏↑15%    ║
+  ║  B站     播放 4.1万  弹幕 891    ║
+  ║  公众号  阅读 2.3万  转发 421    ║
+  ╠══════════════════════════════════╣
+  ║  🔥 最热内容：《XX产品使用教程》  ║
+  ║  💬 用户高频关键词：配置/安装/    ║
+  ║     价格/对比/教程               ║
+  ╚══════════════════════════════════╝
+
+A2. 自动定时推送周报（每周一 9:00）
+触发方式：定时任务 → OpenClaw → generate_report(period='last_week')
+ 
+飞书/钉钉自动推送内容包含：
+  • 各平台数据对比表（含环比变化）
+  • 本周最受欢迎内容 Top3
+  • 用户评论词云 Top10 关键词
+  • 下周选题建议（基于热点+数据分析）
+  • 需要人工关注的异常指标（播放量骤降等）
+
+场景 B：钉钉对话发布内容
+B1. 快速发布图文
+用户（钉钉）：「帮我写一篇《OpenClaw在企业自动化中的5个应用场景》，
+              发到公众号、知乎和百家号，明天上午10点发」
+ 
+OpenClaw 执行：
+  Step 1 → create_content(topic='OpenClaw企业自动化应用', type='article',
+                          brand_tone='专业+实用')
+  Step 2 → 生成文章 + 封面图（AI生图）
+  Step 3 → preview_content() → 返回预览链接
+  Step 4 → 等待用户确认
+ 
+用户：「第三段改短一点，其他可以」
+ 
+  Step 5 → 修改第三段
+  Step 6 → 用户确认
+  Step 7 → schedule_post(platforms=['wechat','zhihu','baijiahao'],
+                         time='明天10:00')
+  Step 8 → 返回：「已安排！明天10:00将发布至3个平台 ✅」
+
+B2. 上传素材生成多格式内容
+用户：[上传产品图片3张 + 文字：「主打功能：自动化、低代码、易集成」]
+      「帮我做成小红书图文（3张图+文案）和抖音视频脚本，然后分别发布」
+ 
+OpenClaw 执行：
+  图文线：create_content(type='xiaohongshu_post', images=[3张], style='种草')
+  视频线：create_content(type='video_script', platform='douyin',
+                        style='干货教程', duration='60s')
+ 
+  → 返回两个预览版本，用户分别确认
+  → 图文发布：小红书（AiToEarn）+ 公众号（可选）
+  → 视频脚本交 MoneyPrinterPlus 生成视频 → 发抖音/视频号
+
+场景 C：对话生成内容 + 预览确认
+预览是关键环节，需要确保用户在确认前能看到真实效果：
+
+内容类型	预览实现方案	确认后动作
+公众号图文	Gateway 返回 HTML 预览链接，在浏览器/飞书内嵌打开	调用公众号草稿箱 API → 一键发布
+小红书图文	返回图文卡片预览（图片+标题+正文+标签）	AiToEarn 调度发布，支持定时
+视频脚本	返回结构化脚本（分镜/台词/配音），可逐段修改	交 MPP 生成视频，返回视频预览链接
+抖音视频	返回视频文件下载链接或在线预览	AiToEarn 上传发布，支持封面自定义
+数据报告	飞书卡片格式直接展示，含图表数据	可导出为 PDF 或 Excel
+
+
+
+
+四、1-2人团队开发实施路线图
+按照「最小可用产品 → 逐步扩展」原则，分 4 个 Sprint 交付，总周期约 10 周。
+
+阶段	周期	交付任务	完成标志
+Sprint 1	第1-2周	1. Docker 部署 AiToEarn（主控）
+2. 接入所有平台账号（抖音/B站/公众号/小红书等）
+3. 验证手动图文+视频发布流程	能手动一键发布图文到3个平台，视频到2个平台
+Sprint 2	第3-4周	1. 部署 MediaCrawler + 定时任务配置
+2. 各平台 Cookie 登录维护
+3. 建立 PostgreSQL 数据存储
+4. 验证数据自动采集，建立第一份运营数据表	每周自动采集数据，可在数据库查到阅读/播放/评论量
+Sprint 3	第5-8周	1. 开发 Gateway API 服务（5个核心工具接口）
+2. 接入 OpenClaw MCP（工具注册）
+3. 开发飞书 Bot + 钉钉 Bot
+4. 实现：对话查数据 + 对话发内容 + 预览确认流程
+5. 定时周报自动推送	通过飞书/钉钉完成完整发布流程，周报自动推送到群
+Sprint 4	第9-10周+	1. 用 Wechatsync 补齐搜狐/网易/CSDN等长尾平台
+2. 品牌语气 Prompt 精调（让AI输出符合品牌调性）
+3. 数据→选题闭环（MediaCrawler数据自动生成选题建议）
+4. 异常监控（播放量骤降自动告警）	全平台覆盖，数据自动反哺内容策略
+
+
+4.1 Gateway API 技术栈建议（适合1-2人团队）
+Gateway 是唯一需要自研的核心组件，建议采用以下技术栈，降低开发复杂度：
+
+模块	推荐技术	选择理由
+Gateway 框架	Python FastAPI	开发速度快，自动生成 OpenAPI 文档，async 支持高并发，社区活跃
+任务队列	Celery + Redis	处理异步发布任务、定时周报推送，与 AiToEarn 的 Redis 可共用
+数据库	PostgreSQL	存储运营数据、内容记录、发布状态，MediaCrawler 原生支持
+OpenClaw 集成	MCP SDK（官方）	AiToEarn 已内置 MCP Server，Gateway 只需注册工具定义
+飞书/钉钉 Bot	官方 Webhook SDK	各平台均有成熟 Python SDK，交互卡片支持按钮/表格渲染
+部署方式	Docker Compose（统一）	所有组件统一 docker-compose 管理，环境一致，易于维护
+
+⚠️ 关键风险与应对策略
+平台风控：抖音/小红书对自动化发布有检测，建议：保持正常发布频率（每天不超过3篇）、保留人工确认环节，避免全自动无人值守
+Cookie 失效：MediaCrawler 依赖账号 Cookie，建议建立 Cookie 健康检查定时任务，失效时自动告警
+API 变更：各平台接口可能随时变动，AiToEarn 项目更新频繁（9.6k star活跃），建议订阅其 Release 通知
+内容质量：AI生成内容需要品牌语气 Prompt 精调，Sprint 4 重点工作，前期建议保留人工审核环节
+
+
+
+
+五、数据闭环 — 从运营数据到内容策略
+这是整个系统最核心的商业价值：用数据驱动内容决策，而不是凭感觉选题。
+
+5.1 数据采集范围
+数据类型	采集指标	业务洞察
+内容表现数据	阅读/播放量、完播率、转发、收藏、点赞	哪类内容用户最爱看？哪个平台流量最好？
+用户互动数据	评论关键词、高赞评论、问题类评论	用户最关心什么？产品哪里有痛点？
+竞品数据	竞品热门内容、爆款标题、发布频率	竞品在做什么？有什么内容空白可以占位？
+转化数据	主页访问、外链点击、私信咨询量	哪个内容带来了真实的业务咨询？
+
+5.2 数据→选题闭环自动化流程
+每周数据分析任务（自动）：
+  1. MediaCrawler 采集各平台过去7天数据 → 存入 PostgreSQL
+  2. 分析引擎计算：高播放 × 高收藏 × 高评论 → 识别爆款内容
+  3. 提取评论高频词 → 识别用户关注点和痛点
+  4. OpenClaw 生成选题建议报告：
+     「基于数据分析，建议本周重点创作：
+       • 《XX功能详解》（评论中'XX怎么配置'出现47次）
+       • 《XX vs 竞品对比》（竞品该类内容播放量高3倍）
+       • 《XX使用技巧》（上周同类内容收藏率达12%）」
+  5. 推送至飞书/钉钉，运营人员一键确认 → 进入内容生产队列
+
+
+六、立即可以开始的行动
+基于 1-2 名开发的资源，建议按以下优先级开始：
+
+优先级	任务	具体行动	预期产出
+P0	部署 AiToEarn	git clone + cp env.example .env + docker compose up -d	可视化后台可用，接入账号测试发布
+P0	接入核心平台账号	在 AiToEarn 后台依次绑定：公众号/抖音/B站/小红书/视频号	手动一键发布功能跑通
+P1	部署 MediaCrawler	配置各平台 Cookie，设置每周定时采集任务	运营数据开始积累
+P2	开发 Gateway API	用 FastAPI 封装5个核心工具接口，对接 OpenClaw MCP	OpenClaw 可调用所有底层能力
+P2	接入飞书/钉钉 Bot	注册 Bot，配置 Webhook，实现基础对话查数据	团队可在协作工具中查看数据
+
+📋 本文档配套交付物（后续可逐一输出）
+① AiToEarn + MediaCrawler 一体化 docker-compose.yml
+② Gateway API 代码模板（FastAPI，含5个工具接口骨架）
+③ OpenClaw MCP 工具注册配置文件
+④ 飞书/钉钉 Bot 集成代码示例
+⑤ 品牌语气 System Prompt 模板（可按产品特点定制）
+⑥ MediaCrawler 定时任务配置 + 数据看板 SQL 查询模板
+

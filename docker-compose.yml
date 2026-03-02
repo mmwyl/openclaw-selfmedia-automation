@@ -163,7 +163,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    command: ["node", "apps/aitoearn-server/src/main.js", "-c", "/app/config.yaml"]
+    volumes:
+      - ./infra/aitoearn/config.yaml:/app/apps/aitoearn-server/config.yaml:ro
+      - ./infra/aitoearn/config.yaml:/app/config.yaml:ro
     environment:
+      CONFIG_FILE: /app/config.yaml
       MONGODB_URL: mongodb://${AITOEARN_MONGO_USER:-admin}:${AITOEARN_MONGO_PASSWORD}@aitoearn-mongo:27017
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_SECRET: ${APP_SECRET_KEY}
@@ -176,7 +181,12 @@ services:
     <<: [*common-env, *logging]
     depends_on:
       - aitoearn-server
+    command: ["node", "apps/aitoearn-channel/src/main.js", "-c", "/app/config.yaml"]
+    volumes:
+      - ./infra/aitoearn/config.yaml:/app/apps/aitoearn-channel/config.yaml:ro
+      - ./infra/aitoearn/config.yaml:/app/config.yaml:ro
     environment:
+      CONFIG_FILE: /app/config.yaml
       INTERNAL_TOKEN: ${AITOEARN_API_KEY}
     ports:
       - "7001:7001"
@@ -215,29 +225,7 @@ services:
     ports:
       - "8080:8080"
 
-  # ─────────────────────────────────────────────────────
-  # Bot 服务
-  # ─────────────────────────────────────────────────────
 
-  feishu-bot:
-    build:
-      context: ./bots/feishu
-      dockerfile: Dockerfile
-    <<: [*common-env, *logging]
-    depends_on:
-      - gateway
-    ports:
-      - "8100:8100"
-
-  dingtalk-bot:
-    build:
-      context: ./bots/dingtalk
-      dockerfile: Dockerfile
-    <<: [*common-env, *logging]
-    depends_on:
-      - gateway
-    ports:
-      - "8101:8101"
 
   # ─────────────────────────────────────────────────────
   # Nginx 反向代理

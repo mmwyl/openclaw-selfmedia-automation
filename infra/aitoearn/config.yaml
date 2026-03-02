@@ -1,0 +1,74 @@
+environment: 'production'
+auth:
+  internalToken: "token"
+redis:
+  host: "redis"
+  port: 6379
+  password: "selfmedia"
+mongodb:
+  uri: "mongodb://admin:aitoearn_password@aitoearn-mongo:27017/admin"
+redlock:
+  redis:
+    host: "redis"
+    port: 6379
+    password: "selfmedia"
+awsS3:
+  region: "mock"
+  bucketName: "mock"
+  endpoint: "https://s3.amazonaws.com"
+mail:
+  transport:
+    auth:
+      user: "mock"
+      pass: "mock"
+  defaults: {}
+ai:
+  models:
+    chat: []
+    image:
+      generation: []
+      edit: []
+    video:
+      generation: []
+  openai:
+    apiKey: "mock"
+  fireflycard:
+    apiUrl: "mock"
+  md2card:
+    apiKey: "mock"
+  kling:
+    accessKey: "mock"
+  volcengine:
+    apiKey: "mock"
+  dashscope:
+    apiKey: "mock"
+  sora2:
+    apiKey: "mock"
+aliGreen:
+  accessKeyId: "dummy"
+  accessKeySecret: "dummy"
+  endpoint: "dummy"
+mailBackHost: "localhost"
+channelApi: {}
+paymentApi: {}
+moreApi: {}
+statisticsDb:
+  uri: "mongodb://admin:aitoearn_password@aitoearn-mongo:27017/admin"
+
+server:
+  baseUrl: "http://aitoearn-server:3002"
+  token: "token"
+bilibili: {}
+kwai: {}
+google: {}
+pinterest: {}
+tiktok: {}
+twitter: {}
+wxPlat: {}
+myWxPlat: {}
+youtube: {}
+oauth:
+  facebook: {}
+  threads: {}
+  instagram: {}
+  linkedin: {}

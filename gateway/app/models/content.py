@@ -9,7 +9,7 @@ from sqlalchemy import (
     BigInteger, Boolean, Column, DateTime, Float,
     ForeignKey, Index, Integer, String, Text, func,
 )
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -25,7 +25,7 @@ def _uuid():
 class Content(Base):
     __tablename__ = "contents"
 
-    id = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
+    id = Column(String(36), primary_key=True, default=_uuid)
     title = Column(String(500), nullable=False)
     content_type = Column(String(50), nullable=False)   # article/xhs_post/video_script/short_video
     body = Column(Text)                                  # 生成的正文（Markdown）
@@ -66,8 +66,8 @@ class Content(Base):
 class PublishTask(Base):
     __tablename__ = "publish_tasks"
 
-    id = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
-    content_id = Column(UUID(as_uuid=False), ForeignKey("contents.id"), nullable=False)
+    id = Column(String(36), primary_key=True, default=_uuid)
+    content_id = Column(String(36), ForeignKey("contents.id"), nullable=False)
     platform = Column(String(50), nullable=False)
     status = Column(String(20), default="pending")      # pending/publishing/success/failed/scheduled
 
@@ -105,9 +105,9 @@ class PublishTask(Base):
 class Analytics(Base):
     __tablename__ = "analytics"
 
-    id = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
+    id = Column(String(36), primary_key=True, default=_uuid)
     platform = Column(String(50), nullable=False)
-    content_id = Column(UUID(as_uuid=False), ForeignKey("contents.id"), nullable=True)
+    content_id = Column(String(36), ForeignKey("contents.id"), nullable=True)
     stat_date = Column(DateTime(timezone=True), nullable=False)  # 统计日期
 
     # 核心指标
@@ -139,8 +139,8 @@ class Analytics(Base):
 class LLMUsageLog(Base):
     __tablename__ = "llm_usage_logs"
 
-    id = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
-    content_id = Column(UUID(as_uuid=False), ForeignKey("contents.id"), nullable=True)
+    id = Column(String(36), primary_key=True, default=_uuid)
+    content_id = Column(String(36), ForeignKey("contents.id"), nullable=True)
     provider = Column(String(50), nullable=False)
     model = Column(String(100), nullable=False)
     operation = Column(String(50))                       # generate/revise/trending

@@ -1,6 +1,7 @@
-# 🚀 OpenClaw 自媒体自动化运营平台
+# 🚀 OpenClaw 自媒体自动化运营平台 (MCP Server Edition)
 
-> **生产级** · 多平台自媒体内容生产、发布、数据采集一体化平台，深度集成 OpenClaw，支持通过飞书/钉钉对话完成内容创作、审核、发布、数据分析全流程。
+> **生产级** · 多平台自媒体内容生产、发布、数据采集一体化平台。
+> 本项目作为原生的 **MCP Server** 深度集成 OpenClaw，允许你通过任何支持 MCP 的智能体（如 Claude Desktop 或 OpenClaw Agent）下发指令，直接进行对话式的内容创作、排期发布、数据分析。
 
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111+-green.svg)](https://fastapi.tiangolo.com)
@@ -16,7 +17,6 @@
 - [核心功能](#核心功能)
 - [快速开始](#快速开始)
 - [MCP 工具接入](#mcp-工具接入)
-- [飞书钉钉 Bot](#飞书钉钉-bot)
 - [大模型配置](#大模型配置)
 - [API 文档](#api-文档)
 - [开发计划](#开发计划)
@@ -25,60 +25,62 @@
 
 ## 🏗️ 系统架构
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                      L1 用户交互层                               │
-│       飞书 Bot  ←──→  OpenClaw / Claude Agent  ←──→  钉钉 Bot  │
-└──────────────────────────────┬──────────────────────────────────┘
-                               │ MCP Tools (HTTP)
-┌──────────────────────────────▼──────────────────────────────────┐
-│              L2 Gateway API（FastAPI · 本项目核心）               │
-│                                                                 │
-│  /content  /publish  /analytics  /trending  /reports           │
-│  /insights  /brand  /llm  /mcp  /webhooks                      │
-│                                                                 │
-│  Celery Worker + Beat（定时任务：周报·告警·采集·发布重试）         │
-│  PostgreSQL（内容·发布任务·运营数据·LLM用量）                    │
-│  Redis（任务队列·缓存）                                          │
-└──────┬──────────────────────┬──────────────────────────────────┘
-       │                      │
-┌──────▼──────┐       ┌───────▼──────────────────────────────────┐
-│  AiToEarn   │       │  MediaCrawler（数据采集 · Celery 调度）   │
-│  ·图文发布  │       │  xhs · douyin · bilibili · weibo         │
-│  ·视频发布  │       │  zhihu · kuaishou · toutiao              │
-│  ·AI 创作   │       └──────────────────────────────────────────┘
-│  ·热点雷达  │
-└──────┬──────┘
-       │
-┌──────▼───────────────────────────────────────────────────┐
-│         各自媒体平台                                       │
-│  公众号 知乎 抖音 B站 小红书 头条 百家号 视频号 快手...    │
-└──────────────────────────────────────────────────────────┘
+```text
+┌────────────────────────────────────────────────────────────────────────┐
+│                          L1 用户交互层                                  │
+│                支持 MCP 协议的客户端 (如 OpenClaw Agent)              │
+└─────────────────────────────────┬──────────────────────────────────────┘
+                                  │ MCP Tools (HTTP)
+┌─────────────────────────────────▼──────────────────────────────────────┐
+│                  L3 网关层 Gateway API（FastAPI · 本项目核心）            │
+│                                                                        │
+│  /content  /publish  /analytics  /trending  /reports                   │
+│  /insights  /brand  /llm  /mcp                                         │
+│                                                                        │
+│  Celery Worker + Beat（定时任务：周报·告警·采集·发布重试）                 │
+│  PostgreSQL（内容·发布任务·运营数据·LLM用量）                            │
+│  Redis（任务队列·缓存）                                                  │
+└──────┬────────────────────┬────────────────────┬───────────────────────┘
+       │                    │                    │
+┌──────▼──────┐     ┌───────▼────────┐   ┌───────▼─────────────────┐
+│  AiToEarn   │     │MoneyPrinterPlus│   │MediaCrawler             │
+│  (主控平台)  │     │  (视频生产线)    │   │(数据采集引擎)            │
+│ ·多平台发布   │     │ ·生成脚本/配音  │   │ ·各类平台数据指标        │
+│ ·AI创作/排期  │     │ ·批量混剪出片   │   │ ·用户评论及画像          │
+└──────┬──────┘     └───────┬────────┘   └───────┬─────────────────┘
+       │                    │                    │
+┌──────▼────────────────────▼────────────────────▼───────────────────────┐
+│                L5 存储与平台层（最终分发平台与数据源）                        │
+│ 核心分发：公众号、知乎、抖音、B站、小红书、头条、百家号、视频号...              │
+│ 长尾分发（Wechatsync配合）：搜狐号、网易号、企鹅号、CSDN 等                   │
+└────────────────────────────────────────────────────────────────────────┘
 ```
 
 ## ✨ 核心功能
 
 | 模块 | 功能 | 状态 |
 |------|------|------|
-| 🤖 **AI 内容生成** | 文章/视频脚本/小红书，支持 Kimi·GLM·MiniMax·通义千问 | ✅ |
-| 📤 **多平台发布** | 图文+视频统一由 AiToEarn 处理，支持定时排期 | ✅ |
-| 👀 **内容预览** | HTML 实时预览，对话修改后再确认发布 | ✅ |
-| 📊 **运营数据** | MediaCrawler 采集，按周/月聚合，环比计算 | ✅ |
-| 🔥 **智能选题** | AiToEarn Trend Radar + 历史爆款 + LLM 三级推荐 | ✅ |
-| 💬 **Bot 集成** | 飞书/钉钉对话完成所有操作 | ✅ |
-| 📈 **自动周报** | 每周一推送飞书卡片/钉钉 Markdown | ✅ |
-| 🔔 **异常告警** | 数据暴跌·发布失败·服务异常自动通知 | ✅ |
-| 💡 **数据洞察** | 从历史数据+用户评论生成选题建议 | ✅ |
+| 🤖 **AI 内容生成** | 文章/脚本/图文，支持 Kimi·GLM·MiniMax·通义千问 | ✅ |
+| 🎬 **视频自动化** | 借助 MoneyPrinterPlus 实现脚本→配音→混剪出片 | ✅ |
+| 📤 **多平台发布** | 图文/视频基于 AiToEarn，长尾基于 Wechatsync，支持定时 | ✅ |
+| 👀 **内容预览** | HTML实时预览/卡片预览/视频在线预览，确认后再发布 | ✅ |
+| 📊 **运营数据** | MediaCrawler 定时采集，按周/月聚合，环比分析 | ✅ |
+| 🔥 **智能选题** | AiToEarn Trend Radar + 历史爆款 + 评论词云三级推荐 | ✅ |
+| 📈 **自动周报** | 每周一定时生成多平台数据对比及分析报告 | ✅ |
+| 🔔 **异常告警** | 播放量骤降·账号 Cookie 失效·服务异常自动通知 | ✅ |
+| 💡 **数据洞察** | 数据驱动内容：提取评论痛点，依据数据反哺下一周选题 | ✅ |
 | 🎨 **品牌配置** | 运行时热更新品牌语气、Prompt 模板 | ✅ |
-| 🔌 **MCP 接入** | 10 个 MCP Tools，供 Claude/OpenClaw Agent 调用 | ✅ |
+| 🔌 **MCP 接入** | 10 个 MCP Tools 供 OpenClaw Agent 调用（含生成/发布/分析等） | ✅ |
 
 ## 🌐 平台覆盖
 
-**图文 + 视频（via AiToEarn）**
-微信公众号 · 知乎 · 今日头条 · 百家号 · 抖音 · 视频号 · B站 · 小红书 · 快手
+基于开源项目的合理分工，平台覆盖及技术实现如下：
 
-**长尾图文（via Wechatsync 半自动）**
-搜狐号 · 网易号 · 企鹅号 · CSDN
+- **图文核心**：微信公众号、知乎、百家号、今日头条 *(via AiToEarn API + Wechatsync)*
+- **图文长尾**：搜狐号、网易号、企鹅号、CSDN、开源中国 等 *(via Wechatsync 半自动)*
+- **视频核心**：抖音、视频号、小红书、B站 *(via AiToEarn API)*
+- **视频长尾**：今日头条（视频）、快手 *(via AiToEarn)*
+- **混合平台**：小红书（图文+视频）*(AiToEarn + MPP 分别处理)*
 
 ---
 
@@ -187,48 +189,7 @@ python scripts/test_llm_providers.py
 | `search_comments` | 分析用户评论关键词 |
 | `schedule_post` | 创建定时发布任务 |
 
----
 
-## 💬 飞书/钉钉 Bot
-
-### 支持的对话指令
-
-```
-📊 查数据：
-  「上周各平台数据」
-  「本月小红书数据」
-
-✍️ 生成内容：
-  「帮我写一篇《XX产品使用指南》」
-  「生成抖音脚本：低代码工具对比」
-  「写一篇小红书种草：产品新功能」
-
-📤 发布内容：
-  「发布 <content_id> 到公众号和知乎」
-  「发布 <content_id> 到全部平台」
-
-🔥 获取热点：
-  「最近有什么热点选题」
-
-📈 生成报告：
-  「生成上周运营周报」
-
-📋 查发布状态：
-  「发布状态 <content_id>」
-```
-
-### 飞书 Bot 配置
-
-1. 在飞书开放平台创建应用，开启"机器人"能力
-2. 事件订阅 URL：`http://your-server:8100/webhook/feishu`
-3. 填写 `.env`：`FEISHU_APP_ID` / `FEISHU_APP_SECRET` / `FEISHU_VERIFICATION_TOKEN`
-4. 将 Bot 加入目标群组
-
-### 钉钉 Bot 配置
-
-1. 在钉钉群创建自定义机器人
-2. Webhook URL：`http://your-server:8101/webhook/dingtalk`
-3. 填写 `.env`：`DINGTALK_APP_SECRET`
 
 ---
 
@@ -269,7 +230,6 @@ POST /api/v1/analytics/ingest       写入采集数据
 GET  /api/v1/trending/topics        热点选题推荐
 
 POST /api/v1/reports/generate       生成报告
-POST /api/v1/reports/push           推送到 Bot
 
 GET  /api/v1/llm/providers          所有大模型列表
 GET  /api/v1/llm/providers/available 已配置的可用模型
@@ -294,7 +254,7 @@ POST /api/v1/brand/test-prompt      测试 Prompt 效果
 - [x] **Sprint 1**：基础架构、Docker Compose、AiToEarn 部署
 - [x] **Sprint 2**：ORM 模型（Content/PublishTask/Analytics/LLMLog）、Service 层、Celery 任务
 - [x] **Sprint 3**：Gateway API 完整实现（10 个模块）、MCP Server（10 工具）、国内大模型集成（17 个模型）
-- [x] **Sprint 4**：飞书/钉钉 Bot、自动周报、数据→选题闭环、异常告警、品牌配置热更新、测试套件、CI/CD
+- [x] **Sprint 4**：数据→选题闭环、自动报告生成、异常告警、品牌配置热更新、测试套件、CI/CD
 
 ---
 
@@ -313,8 +273,7 @@ openclaw-selfmedia-automation/
 │   │   │   ├── insights.py     # 数据洞察（Sprint 4）
 │   │   │   ├── brand.py        # 品牌配置（Sprint 4）
 │   │   │   ├── llm.py          # LLM 管理
-│   │   │   ├── mcp.py          # MCP 工具端点（Sprint 3）
-│   │   │   └── webhooks.py     # Bot 回调
+│   │   │   └── mcp.py          # MCP 工具端点
 │   │   ├── core/
 │   │   │   ├── llm/            # LLM 路由层（providers/router/content_builder）
 │   │   │   └── alert/          # 告警服务（Sprint 4）
@@ -325,9 +284,6 @@ openclaw-selfmedia-automation/
 │   ├── tests/                  # 单元/集成测试
 │   ├── alembic/                # 数据库迁移
 │   └── requirements.txt
-├── bots/
-│   ├── feishu/                 # 飞书 Bot 独立服务（端口 8100）
-│   └── dingtalk/               # 钉钉 Bot 独立服务（端口 8101）
 ├── crawler/tasks/scheduler.py  # MediaCrawler 采集调度
 ├── infra/                      # Nginx / PostgreSQL 配置
 ├── scripts/test_llm_providers.py

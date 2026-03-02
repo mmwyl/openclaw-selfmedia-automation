@@ -99,7 +99,7 @@ PROVIDERS: Dict[str, ProviderConfig] = {
     "glm": ProviderConfig(
         name="glm",
         display_name="智谱 GLM (Z.AI)",
-        base_url="https://api.z.ai/api/paas/v4/",
+        base_url="https://open.bigmodel.cn/api/paas/v4",
         api_key_env="ZAI_API_KEY",
         models=[
             ModelSpec(
@@ -136,7 +136,7 @@ PROVIDERS: Dict[str, ProviderConfig] = {
     "minimax": ProviderConfig(
         name="minimax",
         display_name="MiniMax",
-        base_url="https://api.minimax.io/v1",
+        base_url="https://api.minimax.com/v1",
         api_key_env="MINIMAX_API_KEY",
         models=[
             ModelSpec(
