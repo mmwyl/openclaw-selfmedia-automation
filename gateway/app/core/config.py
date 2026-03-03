@@ -27,9 +27,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+asyncpg://selfmedia:password@postgres:5432/selfmedia"
     REDIS_URL: str = "redis://:password@redis:6379/0"
 
-    # ── Celery ────────────────────────────────────────────
-    CELERY_BROKER_URL: str = ""
-    CELERY_RESULT_BACKEND: str = ""
+
 
     # ── AiToEarn ─────────────────────────────────────────
     AITOEARN_BASE_URL: str = "http://aitoearn-server:3002"
@@ -111,16 +109,6 @@ class Settings(BaseSettings):
     ALERT_DROP_THRESHOLD: int = 30
     PUBLISH_RETRY_MAX: int = 3
     PUBLISH_RETRY_DELAY: int = 300
-
-    @field_validator("CELERY_BROKER_URL", mode="before")
-    @classmethod
-    def set_celery_broker(cls, v, info):
-        return v or info.data.get("REDIS_URL", "").replace("/0", "/1")
-
-    @field_validator("CELERY_RESULT_BACKEND", mode="before")
-    @classmethod
-    def set_celery_backend(cls, v, info):
-        return v or info.data.get("REDIS_URL", "").replace("/0", "/2")
 
     @property
     def feishu_chat_ids(self) -> List[str]:

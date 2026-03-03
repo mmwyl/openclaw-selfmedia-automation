@@ -18,10 +18,14 @@ awsS3:
   endpoint: "https://s3.amazonaws.com"
 mail:
   transport:
+    host: "mailpit"
+    port: 1025
+    ignoreTLS: true
     auth:
       user: "mock"
       pass: "mock"
-  defaults: {}
+  defaults:
+    from: '"AiToEarn Test" <noreply@test.com>'
 ai:
   models:
     chat: []

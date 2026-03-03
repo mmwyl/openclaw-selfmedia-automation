@@ -49,24 +49,31 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
 
+  # AiToEarn 强制依赖 Redis 作为消息队列
   redis:
     image: redis:7-alpine
     <<: [*common-env, *logging]
     command: >
       redis-server
-      --requirepass ${REDIS_PASSWORD}
-      --maxmemory 512mb
-      --maxmemory-policy allkeys-lru
-      --save 60 1
-    volumes:
-      - redis_data:/data
+      --requirepass selfmedia
+      --maxmemory 256mb
+      --maxmemory-policy noeviction
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD", "redis-cli", "-a", "selfmedia", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
     ports:
       - "127.0.0.1:6379:6379"
+
+  mailpit:
+    image: axllent/mailpit
+    <<: [*logging]
+    networks:
+      - selfmedia-net
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
 
   # ─────────────────────────────────────────────────────
   # Gateway API（本项目核心）
@@ -81,8 +88,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     volumes:
       - media_data:/data/media
     ports:
@@ -92,46 +97,6 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-
-  celery-worker:
-    build:
-      context: ./gateway
-      dockerfile: Dockerfile
-      target: production
-    <<: [*common-env, *logging]
-    command: celery -A app.celery_app worker --loglevel=info --concurrency=4 -Q default,publish,crawl,report
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    volumes:
-      - media_data:/data/media
-
-  celery-beat:
-    build:
-      context: ./gateway
-      dockerfile: Dockerfile
-      target: production
-    <<: [*common-env, *logging]
-    command: celery -A app.celery_app beat --loglevel=info
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
-  flower:
-    build:
-      context: ./gateway
-      dockerfile: Dockerfile
-      target: production
-    <<: [*common-env, *logging]
-    command: celery -A app.celery_app flower --port=5555
-    depends_on:
-      - redis
-    ports:
-      - "5555:5555"
 
   # ─────────────────────────────────────────────────────
   # AiToEarn 主控平台（图文 + 视频 统一发布）
@@ -170,11 +135,10 @@ services:
     environment:
       CONFIG_FILE: /app/config.yaml
       MONGODB_URL: mongodb://${AITOEARN_MONGO_USER:-admin}:${AITOEARN_MONGO_PASSWORD}@aitoearn-mongo:27017
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_SECRET: ${APP_SECRET_KEY}
       INTERNAL_TOKEN: ${AITOEARN_API_KEY}
     ports:
-      - "3002:3002"
+      - "3002:3000"
 
   aitoearn-channel:
     image: aitoearn/aitoearn-channel:latest
@@ -189,7 +153,7 @@ services:
       CONFIG_FILE: /app/config.yaml
       INTERNAL_TOKEN: ${AITOEARN_API_KEY}
     ports:
-      - "7001:7001"
+      - "7001:3000"
 
   aitoearn-web:
     image: aitoearn/aitoearn-web:latest
@@ -197,34 +161,10 @@ services:
     depends_on:
       - aitoearn-server
     environment:
-      NEXT_PUBLIC_API_URL: http://aitoearn-server:3002/api
-      NEXT_PUBLIC_CHANNEL_URL: http://aitoearn-channel:7001
+      NEXT_PUBLIC_API_URL: http://localhost:3002/api
+      NEXT_PUBLIC_CHANNEL_URL: http://localhost:7001
     ports:
       - "3000:3000"
-
-  # ─────────────────────────────────────────────────────
-  # MediaCrawler 数据采集
-  # ─────────────────────────────────────────────────────
-
-  mediacrawler:
-    build:
-      context: ./crawler
-      dockerfile: Dockerfile
-    <<: [*common-env, *logging]
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    volumes:
-      - crawler_data:/app/data
-      - ./crawler/config:/app/config:ro
-    environment:
-      DB_URL: ${DATABASE_URL}
-      REDIS_URL: ${REDIS_URL}
-    ports:
-      - "8080:8080"
-
 
 
   # ─────────────────────────────────────────────────────
@@ -248,10 +188,8 @@ services:
 # ─────────────────────────────────────────────────────
 volumes:
   postgres_data:
-  redis_data:
   aitoearn_mongo_data:
   media_data:
-  crawler_data:
   nginx_logs:
 
 networks:
